@@ -70,10 +70,6 @@ The client is an async context manager. Use `async with` to ensure the HTTP conn
 
 
 
-# README addition — paste this section into README.md
-# Suggested placement: after "Authentication" section, before "Quickstart"
-#
-# ─────────────────────────────────────────────────────────────────────────────
 
 ## Namespaces & Quality Gate
 
