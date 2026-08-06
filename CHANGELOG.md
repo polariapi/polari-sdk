@@ -4,6 +4,32 @@ All notable changes to the Polari Python SDK are documented here.
 
 ---
 
+
+## [0.3.0] - 2026-08-07
+
+### Added
+- `client.echo` — new layer module for Echo public discourse enrichment (Reddit, Bluesky, Twitter)
+  - `get_story_enrichment(story_id, platform=None)`
+  - `get_stories_enrichment(story_ids, platform=None)`
+  - `get_trending(min_controversy=0.6, counter_narrative_only=False, platform=None, limit=20)`
+  - `search(entity=None, entity_scope="any", topic=None, counter_narrative=None, min_controversy=None, platform=None, limit=20, offset=0)` — new, backed by server-side `GET /v1/echo/search`
+  - `health_check()`, folded into `client.health_check()`'s aggregate status
+- `echo_url` config option (default `https://echo.api.polariapi.com`)
+- `platform` params across Echo methods accept a single string or a list; normalized to a comma-separated value on the wire
+- `tests/integration/test_echo_api.py`
+
+### Security
+- Echo endpoints now correctly enforce Professional+ tier gating. Previously aliased to Layer 2's gate (`verify_layer2 as verify_echo`), meaning Starter-tier keys had unintended access to all Echo endpoints. Fixed server-side (`verify_layer3`); no SDK code change required, but Starter-tier callers will now receive `403 tier_restricted` where they previously didn't.
+
+### Notes
+- `search()` returns raw `dict`, matching the existing L2/L3 pattern — typed models deferred until `novel_entities`/`public_entities` shapes stabilize (known NER noise cleanup is a separate, already-tracked open item).
+- Results from `search()` are never merged across platforms — one row per `(story_id, platform)`, since each platform's sentiment/controversy reading is an independent signal.
+
+
+
+
+
+
 ## [0.2.0] — 2026-06-16
 
 ### Added

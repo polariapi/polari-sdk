@@ -18,6 +18,7 @@ class PolariConfig:
     layer1_url: str = "https://layer1.api.polariapi.com"
     layer2_url: str = "https://layer2.api.polariapi.com"
     layer3_url: str = "https://layer3.api.polariapi.com"
+    echo_url: str = "https://echo.api.polariapi.com"
     # Timeouts (seconds)
     timeout: int = 30
     connect_timeout: int = 10

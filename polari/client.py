@@ -32,6 +32,7 @@ class PolariClient:
         enable_cost_tracking: bool = True,
         log_level: str = "INFO",
         **config_overrides,
+        
     ):
         """Initialize Polari SDK client.
 
@@ -68,7 +69,7 @@ class PolariClient:
             headers={
                 "Authorization": f"Bearer {api_key}",
                 "Content-Type": "application/json",
-                "User-Agent": "polari-sdk-python/0.2.0",
+                "User-Agent": "polari-sdk-python/0.3.0",
             },
             timeout=httpx.Timeout(
                 timeout=timeout,
@@ -82,6 +83,7 @@ class PolariClient:
         self._layer1 = None
         self._layer2 = None
         self._layer3 = None
+        self._echo = None
 
     @property
     def layer0(self) -> "Layer0":
@@ -118,6 +120,16 @@ class PolariClient:
             self._layer3 = Layer3(self, base_url=layer3_url)
         return self._layer3
 
+
+    @property
+    def echo(self):
+        """Echo: Public Discourse Enrichment (port 8007)."""
+        if self._echo is None:
+            from polari.layers.echo import Echo
+            echo_url = getattr(self.config, "echo_url", "http://localhost:8007")
+            self._echo = Echo(self, base_url=echo_url)
+        return self._echo
+
     async def health_check(self) -> HealthStatus:
         """Check API health across all four layers concurrently.
 
@@ -136,6 +148,7 @@ class PolariClient:
             self.layer1.health_check(),
             self.layer2.health_check(),
             self.layer3.health_check(),
+            self.echo.health_check(), 
             return_exceptions=True,
         )
         layers_status = {
@@ -143,6 +156,7 @@ class PolariClient:
             "layer1": results[1] is True,
             "layer2": results[2] is True,
             "layer3": results[3] is True,
+            "echo": results[4] is True,
         }
         latency_ms = (time.time() - start) * 1000
 

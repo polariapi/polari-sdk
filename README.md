@@ -71,6 +71,7 @@ The client is an async context manager. Use `async with` to ensure the HTTP conn
 
 
 
+
 ## Namespaces & Quality Gate
 
 Every API key operates in one of three namespace modes. The mode is set when
@@ -274,6 +275,31 @@ await client.layer3.build_graph()
 ```
 
 ---
+
+
+### Echo — Public Discourse Enrichment
+
+Echo attaches public reaction signal (Reddit, Bluesky, Twitter) to Polari story clusters — sentiment, controversy, counter-narrative detection, and entities the public is discussing that editorial coverage isn't. **Requires a Professional or Enterprise tier key** — Starter keys receive `403 tier_restricted`.
+
+```python
+async with PolariClient(api_key="pk_...") as client:
+    # Enrichment for a story, across every platform it's been found on
+    result = await client.echo.get_story_enrichment("clus_xxx")
+
+    # High-controversy / counter-narrative stories
+    trending = await client.echo.get_trending(min_controversy=0.6)
+
+    # Modular search — combine any of entity, topic, platform, controversy
+    hits = await client.echo.search(
+        entity="Iran",
+        entity_scope="novel",        # editorial | public | novel | any
+        counter_narrative=True,
+        platform=["reddit", "twitter"],
+        limit=20,
+    )
+```
+
+`entity_scope="novel"` is the counter-narrative signal specifically — entities the public is discussing that never appeared in editorial coverage of the same story. `platform` accepts a single string or a list on every method that takes it, and an inactive or unrecognized platform returns an empty result rather than an error.
 
 ## Full pipeline example
 
