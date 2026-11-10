@@ -5,6 +5,32 @@ All notable changes to the Polari Python SDK are documented here.
 ---
 
 
+## [0.4.0] - 2026-11-10
+
+### Added
+- `client.corpus` — versioned documents in your private namespace
+  - `ingest_document(markdown=... | sections=[...], external_id, source_system, title, modified_at, ...)` — send or update a document. Markdown is split into sections for you, or send your own sections as a JSON envelope. `dry_run=True` predicts what would happen and writes nothing.
+  - `delete_document(external_id, modified_at=None, dry_run=False)` — soft delete. Reads the document first and sends the later of now and one second after the stored time; version history is kept.
+  - `get_document`, `get_section`, `search_sections` — read documents and sections back, and search them by meaning.
+- `client.pipeline.ingest(text, metadata=None, priority="high", ingest_mode=None)` — sync article ingest through layers 0 to 2 (about 3 to 4 seconds). The namespace comes from your API key.
+- Typed results: `Document`, `SectionDetail`, `SectionSearchResult`, `DocumentIngestResult`, `PipelineResult` and friends. Unknown fields the API adds later are kept, not rejected.
+- `NotFoundError` (404) and `PermissionDeniedError` (403).
+- `ValidationError.problems` — one readable line per rejected item when the API sends them.
+- Config: `corpus_url`, `pipeline_url`, `ingest_timeout` (default 130 s; the gateway allows 120 s). Ingest calls retry once, since resending a document is safe.
+
+### Changed
+- **Behaviour change:** 403 and 404 responses are no longer retried. They now raise `PermissionDeniedError` and `NotFoundError` at once instead of retrying and ending in `RetryExhaustedError`. Only 429, 5xx, timeouts and network errors retry. Both new errors subclass `PolariAPIError`, so `except PolariAPIError` still catches them.
+- `ValidationError.message` is now readable text when the API's `detail` is an object or a list (it used to be the raw dict).
+
+### Fixed
+- `PolariClient.from_env(...)` no longer drops overrides such as `corpus_url` or `layer1_url`.
+- The User-Agent header reports the real version (it was hard-coded to `0.3.0`), and `polari.__version__` now matches the package version (it said `0.2.0`).
+- Cost tracking can no longer break an API call.
+
+### Notes
+- Atlas and `ask()` are not in this release. They need a customer-facing Atlas route first and are planned for 0.5.0.
+
+
 ## [0.3.0] - 2026-08-07
 
 ### Added

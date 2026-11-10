@@ -5,7 +5,7 @@ import logging
 from dataclasses import dataclass
 from typing import Optional
 
-from ..exceptions import RetryExhaustedError, AuthenticationError, ValidationError, AuthenticationError, ValidationError, AuthenticationError, ValidationError
+from ..exceptions import PolariAPIError, RetryExhaustedError
 
 logger = logging.getLogger(__name__)
 
@@ -43,6 +43,18 @@ class ExponentialBackoff:
         self.max_delay = max_delay
         self.exponential_base = exponential_base
         self.jitter = jitter
+
+    @staticmethod
+    def is_retryable(error: Exception) -> bool:  # POLARI_SDK_040
+        """True for errors that can succeed on a second attempt.
+
+        Rate limits (429), server errors (5xx), timeouts and network errors
+        retry. Every other 4xx (400, 401, 403, 404, 422, ...) will not
+        change on retry and is raised at once.
+        """
+        if isinstance(error, PolariAPIError):
+            return error.status_code == 429 or error.status_code >= 500
+        return True
 
     def calculate_delay(self, context: RetryContext) -> float:
         """Calculate delay for next retry.
@@ -85,9 +97,9 @@ class ExponentialBackoff:
 
             try:
                 return await func(*args, **kwargs)
-            except (AuthenticationError, ValidationError) as e:
-                raise  # Never retry auth or validation errors
             except Exception as e:
+                if not self.is_retryable(e):  # POLARI_SDK_040
+                    raise
                 context.last_exception = e
 
                 if attempt == self.max_retries:

@@ -58,14 +58,11 @@ class TestArticleInput:
                 url="https://example.com",
             )
 
-    def test_invalid_url(self):
-        """Test that invalid URL raises validation error."""
-        with pytest.raises(ValueError):
-            ArticleInput(
-                title="Test",
-                content="x" * 100,
-                url="not-a-url",
-            )
+    def test_url_is_optional_and_not_validated(self):
+        """url is a dedup key, not a validated field: any string is kept."""
+        art = ArticleInput(title="Test", content="x" * 100, url="not-a-url")
+        assert art.url == "not-a-url"
+        assert ArticleInput(title="Test", content="x" * 100).url is None
 
 
 class TestExponentialBackoff:

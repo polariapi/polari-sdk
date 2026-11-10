@@ -6,6 +6,7 @@ from typing import Optional
 import httpx
 
 from .config import PolariConfig
+from ._version import __version__
 from .exceptions import ConfigurationError
 from .layers.layer0 import Layer0
 from .types import CostSummary, HealthStatus, Metrics
@@ -69,7 +70,7 @@ class PolariClient:
             headers={
                 "Authorization": f"Bearer {api_key}",
                 "Content-Type": "application/json",
-                "User-Agent": "polari-sdk-python/0.3.0",
+                "User-Agent": f"polari-sdk-python/{__version__}",
             },
             timeout=httpx.Timeout(
                 timeout=timeout,
@@ -84,6 +85,8 @@ class PolariClient:
         self._layer2 = None
         self._layer3 = None
         self._echo = None
+        self._corpus = None
+        self._pipeline = None
 
     @property
     def layer0(self) -> "Layer0":
@@ -129,6 +132,22 @@ class PolariClient:
             echo_url = getattr(self.config, "echo_url", "http://localhost:8007")
             self._echo = Echo(self, base_url=echo_url)
         return self._echo
+
+    @property
+    def corpus(self):
+        """Corpus: versioned documents in your private namespace."""
+        if self._corpus is None:  # POLARI_SDK_040
+            from polari.layers.corpus import Corpus
+            self._corpus = Corpus(self, base_url=self.config.corpus_url)
+        return self._corpus
+
+    @property
+    def pipeline(self):
+        """Pipeline: sync article ingest through layers 0 to 2."""
+        if self._pipeline is None:
+            from polari.layers.pipeline import Pipeline
+            self._pipeline = Pipeline(self, base_url=self.config.pipeline_url)
+        return self._pipeline
 
     async def health_check(self) -> HealthStatus:
         """Check API health across all four layers concurrently.
@@ -191,8 +210,22 @@ class PolariClient:
 
     @classmethod
     def from_env(cls, **overrides) -> "PolariClient":
-        """Create client from environment variables (POLARI_API_KEY)."""
+        """Create client from environment variables (POLARI_API_KEY).
+
+        Any other keyword (for example corpus_url or layer1_url) is passed
+        through to the client; none are dropped.
+        """
         config = PolariConfig.from_env(**overrides)
+        handled = (
+            "api_key",
+            "base_url",
+            "timeout",
+            "max_retries",
+            "enable_metrics",
+            "enable_cost_tracking",
+            "log_level",
+        )
+        extra = {k: v for k, v in overrides.items() if k not in handled}
         return cls(
             api_key=config.api_key,
             base_url=config.base_url,
@@ -201,4 +234,5 @@ class PolariClient:
             enable_metrics=config.enable_metrics,
             enable_cost_tracking=config.enable_cost_tracking,
             log_level=config.log_level,
+            **extra,
         )

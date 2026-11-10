@@ -345,6 +345,72 @@ asyncio.run(main())
 
 ---
 
+## Documents (client.corpus)
+
+Send a document you will keep updating. Each send creates a new version of
+the sections that changed and leaves the rest alone.
+
+```python
+from datetime import datetime, timezone
+
+async with PolariClient(api_key="pk_...") as client:
+    # 1. Rehearse: nothing is written, you see what would happen.
+    preview = await client.corpus.ingest_document(
+        markdown=open("system-state.md").read(),
+        external_id="polari-infra:system-state",
+        source_system="polari-infra",
+        title="System state",
+        modified_at=datetime.now(timezone.utc),
+        dry_run=True,
+    )
+    print(preview.summary)
+
+    # 2. Send it for real (same call without dry_run).
+    result = await client.corpus.ingest_document(
+        markdown=open("system-state.md").read(),
+        external_id="polari-infra:system-state",
+        source_system="polari-infra",
+        title="System state",
+        modified_at=datetime.now(timezone.utc),
+    )
+    for section in result.sections:
+        print(section.section_id, section.outcome)  # created / unchanged / superseded / stale
+```
+
+- `external_id` is `{source_system}:{id}`. `modified_at` is required and is
+  never filled in for you: it is how the API decides which copy is newer.
+  Pass a timezone-aware `datetime` or an ISO string ending in `Z`.
+- To split the document yourself, pass `sections=[SectionInput(...), ...]`
+  instead of `markdown=`.
+- `await client.corpus.delete_document(external_id)` removes a document
+  (soft delete; history is kept, and sending it again brings it back).
+
+Read it back:
+
+```python
+doc = await client.corpus.get_document("polari-infra:system-state")
+section = await client.corpus.get_section("polari-infra:system-state", "known-issues")
+hits = await client.corpus.search_sections("graph build limits", limit=5)
+for hit in hits.results:
+    print(hit.score, hit.path, hit.version)
+```
+
+A document or section that does not exist raises `NotFoundError`. A rejected
+document raises `ValidationError`; its `.problems` lists what was wrong.
+
+### Sync article ingest
+
+```python
+result = await client.pipeline.ingest(
+    text=article_text,                      # at least 100 characters
+    metadata={"title": "...", "url": "..."},
+)
+print(result.layer2.cluster_id, result.layer1.status)
+```
+
+Waits for layers 0 to 2 (about 3 to 4 seconds). Your API key decides the
+namespace.
+
 ## Error handling
 
 ```python

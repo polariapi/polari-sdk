@@ -19,10 +19,15 @@ class PolariConfig:
     layer2_url: str = "https://layer2.api.polariapi.com"
     layer3_url: str = "https://layer3.api.polariapi.com"
     echo_url: str = "https://echo.api.polariapi.com"
+    # POLARI_SDK_040: document and sync-ingest routes
+    corpus_url: str = "https://api.polariapi.com"
+    pipeline_url: str = "https://api.polariapi.com"
     # Timeouts (seconds)
     timeout: int = 30
     connect_timeout: int = 10
     read_timeout: int = 30
+    # Document and sync ingest can run long (nginx allows 120s)
+    ingest_timeout: float = 130.0
 
     # Retry policy
     max_retries: int = 3

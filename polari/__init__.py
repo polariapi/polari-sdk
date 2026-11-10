@@ -52,7 +52,25 @@ from .types import (
     Entity,
 )
 
-__version__ = "0.2.0"
+from ._version import __version__  # POLARI_SDK_040
+from .exceptions import NotFoundError, PermissionDeniedError
+from .corpus_types import (
+    Document,
+    DocumentInfo,
+    DocumentIngestResult,
+    PipelineLayer0,
+    PipelineLayer1,
+    PipelineLayer2,
+    PipelineLayer3,
+    PipelineResult,
+    SectionDetail,
+    SectionHit,
+    SectionInput,
+    SectionLink,
+    SectionOutcome,
+    SectionSearchResult,
+    SectionSummary,
+)
 
 __all__ = [
     # Main client
@@ -92,4 +110,24 @@ __all__ = [
     "GraphNode",
     "GraphEdge",
     "Entity",
+]
+
+__all__ += [  # POLARI_SDK_040
+    "NotFoundError",
+    "PermissionDeniedError",
+    "Document",
+    "DocumentInfo",
+    "DocumentIngestResult",
+    "PipelineLayer0",
+    "PipelineLayer1",
+    "PipelineLayer2",
+    "PipelineLayer3",
+    "PipelineResult",
+    "SectionDetail",
+    "SectionHit",
+    "SectionInput",
+    "SectionLink",
+    "SectionOutcome",
+    "SectionSearchResult",
+    "SectionSummary",
 ]

@@ -1,6 +1,6 @@
 """Polari SDK exception hierarchy."""
 
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional
 
 
 class PolariError(Exception):
@@ -34,15 +34,43 @@ class AuthenticationError(PolariAPIError):
 
 
 class ValidationError(PolariAPIError):
-    """Request validation failed (400/422)."""
+    """Request validation failed (400/422).
+
+    `problems` lists one message per rejected item when the API gives them,
+    for example one entry per rejected section of a document.
+    """
 
     def __init__(
         self,
         message: str = "Validation failed",
         status_code: int = 400,
         response: Optional[Dict[str, Any]] = None,
+        problems: Optional[List[str]] = None,
     ):
         super().__init__(status_code, message, response)
+        self.problems = list(problems or [])  # POLARI_SDK_040
+
+
+class PermissionDeniedError(PolariAPIError):
+    """The key is valid but not allowed to do this (403)."""
+
+    def __init__(
+        self,
+        message: str = "Permission denied",
+        response: Optional[Dict[str, Any]] = None,
+    ):
+        super().__init__(403, message, response)
+
+
+class NotFoundError(PolariAPIError):
+    """The thing asked for does not exist in your namespace (404)."""
+
+    def __init__(
+        self,
+        message: str = "Not found",
+        response: Optional[Dict[str, Any]] = None,
+    ):
+        super().__init__(404, message, response)
 
 
 class ServerError(PolariAPIError):
