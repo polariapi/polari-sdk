@@ -5,6 +5,21 @@ All notable changes to the Polari Python SDK are documented here.
 ---
 
 
+## [0.4.1] - 2026-11-10
+
+### Changed
+- Document send and delete results are now typed from the live API:
+  `result.document` is a `DocumentOutcome` (`external_id`, `version`,
+  `modified_at`, `removed_at`, `outcome`), and each item of `result.removed`
+  is a `RemovedSection` (`external_id`, `article_id`, `version`). The result
+  also exposes `namespace_id`, `scrubbed` and `redaction_count`.
+  `result.document` was a plain dict in 0.4.0; attribute access replaces
+  `result.document["outcome"]`. Responses of an unexpected shape still parse.
+- Timestamps in send and delete results have no trailing `Z` (they are UTC);
+  the read routes keep the `Z`.
+- Everything else from 0.4.0 is unchanged.
+
+
 ## [0.4.0] - 2026-11-10
 
 ### Added

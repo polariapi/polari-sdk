@@ -1,4 +1,4 @@
-"""Unit tests for the corpus and pipeline layers and the 0.4.0 fixes.
+"""Unit tests for the corpus and pipeline layers and the 0.4.x fixes.
 
 No network: every request goes through httpx.MockTransport. The response
 payloads for the read routes are copied from a live probe of the API.
@@ -414,7 +414,13 @@ def test_exception_defaults():
 
 INGEST_OK = {
     "summary": "Created 'Notes' (version 1). Sections: 1 created.",
-    "document": {"external_id": "notes:a", "state": "created", "version": 1},
+    "document": {
+        "external_id": "notes:a",
+        "version": 1,
+        "modified_at": "2026-11-10T09:00:00",
+        "removed_at": None,
+        "outcome": "created",
+    },
     "sections": [
         {
             "section_id": "intro",
@@ -431,7 +437,14 @@ DRY_RUN_OK = {
     "dry_run": True,
     "predicted": True,
     "summary": "Dry run, nothing was written. Would create 'Notes'.",
-    "document": {"external_id": "notes:a", "state": "created", "version": 1},
+    "document": {
+        "external_id": "notes:a",
+        "version": 1,
+        "modified_at": "2026-11-10T14:21:12",
+        "removed_at": None,
+        "outcome": "created",
+    },
+    "namespace_id": "11111111-2222-3333-4444-555555555555",
     "sections": [
         {
             "section_id": "intro",
@@ -445,7 +458,13 @@ DRY_RUN_OK = {
         }
     ],
     "removed": [],
-    "counts": {"created": 1},
+    "counts": {
+        "created": 1,
+        "unchanged": 0,
+        "superseded": 0,
+        "stale": 0,
+        "removed": 0,
+    },
     "scrubbed": False,
     "redaction_count": 0,
     "graph_build": "skipped_dry_run",
@@ -504,7 +523,12 @@ def test_dry_run_flag_only_sent_when_true_and_parsed():
     assert result.sections[0].would_write is True
     assert result.sections[0].article_id == "art_1"
     assert result.graph_build == "skipped_dry_run"
-    assert result.counts == {"created": 1}
+    assert result.counts["created"] == 1 and result.counts["removed"] == 0
+    assert result.document.outcome == "created"
+    assert result.document.version == 1
+    assert result.document.removed_at is None
+    assert result.namespace_id == "11111111-2222-3333-4444-555555555555"
+    assert result.scrubbed is False
 
     run_with(
         server,
@@ -696,9 +720,26 @@ def _delete_server(info):
         return ok(
             {
                 "summary": "Removed 'x'.",
-                "document": {"state": "deleted"},
+                "document": {
+                    "external_id": DOC_ID,
+                    "version": 6,
+                    "modified_at": "2026-11-10T14:20:09",
+                    "removed_at": "2026-11-10T14:20:09",
+                    "outcome": "deleted",
+                },
                 "sections": [],
-                "removed": ["a", "b"],
+                "removed": [
+                    {
+                        "external_id": DOC_ID + "#storage",
+                        "article_id": "art_60c39ee95385cf36",
+                        "version": 1,
+                    },
+                    {
+                        "external_id": DOC_ID + "#overview",
+                        "article_id": "art_31f20b524a409ba0",
+                        "version": 1,
+                    },
+                ],
                 "graph_build": "scheduled",
                 "warnings": [],
             }
@@ -722,7 +763,14 @@ def test_delete_reads_then_sends_later_timestamp():
     assert stamp >= stored + timedelta(seconds=1)
     now = datetime.now(timezone.utc).replace(tzinfo=None)
     assert abs((now - stamp).total_seconds()) < 10
-    assert result.removed == ["a", "b"]
+    assert [r.external_id for r in result.removed] == [
+        DOC_ID + "#storage",
+        DOC_ID + "#overview",
+    ]
+    assert result.removed[0].article_id == "art_60c39ee95385cf36"
+    assert result.removed[1].version == 1
+    assert result.document.outcome == "deleted"
+    assert result.document.removed_at == "2026-11-10T14:20:09"
 
 
 def test_delete_stored_time_in_the_future_uses_stored_plus_one_second():
@@ -858,7 +906,7 @@ def test_pipeline_below_quality_gate_still_parses():
 
 
 def test_version_and_user_agent_agree():
-    assert polari.__version__ == "0.4.0"
+    assert polari.__version__ == "0.4.1"
     client = PolariClient(api_key="pk_test", log_level="WARNING")
     agent = client._http_client.headers["User-Agent"]
     assert agent == "polari-sdk-python/" + polari.__version__
@@ -926,9 +974,30 @@ def test_public_exports():
         "PermissionDeniedError",
         "Document",
         "DocumentIngestResult",
+        "DocumentOutcome",
+        "RemovedSection",
         "SectionSearchResult",
         "SectionInput",
         "PipelineResult",
     ):
         assert name in polari.__all__, name
         assert hasattr(polari, name), name
+
+
+def test_removed_items_of_an_unexpected_shape_never_raise():
+    payload = dict(INGEST_OK, removed=["plain-id", {"x": 1}, 7])
+    server = const(lambda: ok(payload))
+    result = run_with(
+        server, lambda c: c.corpus.ingest_document(markdown=LONG_MD)
+    )
+    assert result.removed == ["plain-id", {"x": 1}, 7]
+
+
+def test_result_with_unknown_document_shape_still_parses():
+    payload = dict(INGEST_OK, document={"state": "weird", "extra": 1})
+    server = const(lambda: ok(payload))
+    result = run_with(
+        server, lambda c: c.corpus.ingest_document(markdown=LONG_MD)
+    )
+    assert result.document.outcome is None
+    assert result.document.extra == 1

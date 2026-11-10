@@ -176,22 +176,65 @@ class SectionOutcome(_Lenient):
     redaction_count: Optional[int] = None
 
 
+class DocumentOutcome(_Lenient):
+    """The document after (or, on a dry run, as it would be after) a send.
+
+    outcome is created, unchanged, superseded or deleted. Timestamps here
+    have no trailing "Z"; they are UTC.
+    """
+
+    external_id: Optional[str] = None
+    version: Optional[int] = None
+    modified_at: Optional[str] = None
+    removed_at: Optional[str] = None
+    outcome: Optional[str] = None
+
+
+class RemovedSection(_Lenient):
+    """A section taken out of the current document by a send or delete."""
+
+    external_id: str
+    article_id: Optional[str] = None
+    version: Optional[int] = None
+
+
 class DocumentIngestResult(_Lenient):
     """Result of ingest_document and delete_document.
 
     On a dry run `dry_run` and `predicted` are True, nothing was written,
-    and `graph_build` is "skipped_dry_run".
+    and `graph_build` is "skipped_dry_run". `counts` has created, unchanged,
+    superseded, stale and removed totals.
     """
 
     dry_run: bool = False
     predicted: bool = False
     summary: Optional[str] = None
-    document: Optional[Dict[str, Any]] = None
+    document: Optional[DocumentOutcome] = None
     sections: List[SectionOutcome] = Field(default_factory=list)
     removed: List[Any] = Field(default_factory=list)
     counts: Optional[Dict[str, Any]] = None
+    scrubbed: Optional[bool] = None
+    redaction_count: Optional[int] = None
+    namespace_id: Optional[str] = None
     graph_build: Optional[Any] = None
     warnings: List[Any] = Field(default_factory=list)
+
+    @field_validator("removed", mode="before")
+    @classmethod
+    def _removed_as_models(cls, value):
+        """Items that look like sections become RemovedSection; anything
+        else is kept as the API sent it, so an odd response never raises."""
+        if not isinstance(value, list):
+            return value
+        out = []
+        for item in value:
+            if isinstance(item, dict) and isinstance(
+                item.get("external_id"), str
+            ):
+                out.append(RemovedSection.model_validate(item))
+            else:
+                out.append(item)
+        return out
 
 
 # -- Sync article ingest ----------------------------------------------------
